@@ -2,9 +2,15 @@
 
 Run the commands in this guide from the repository root.
 
+Examples use the repository's current Azure defaults. Replace
+`<web-app-name>` with the deployed Web App name. The database scripts default
+to resource group `PublicGoods` and Web App `public-goods`; pass their optional
+arguments when operating a differently named deployment.
+
 ## Optional settings
 
-- `PUBLIC_BASE_URL`: `https://public-goods.azurewebsites.net` by default
+- `PUBLIC_BASE_URL`: `https://public-goods.azurewebsites.net` by application
+  default; Azure Bicep derives it from the deployed Web App name
 - `PUBLIC_GOODS_DB_PATH`: `/home/public_goods.db` by default
 - `SQLITE_JOURNAL_MODE`: `WAL` by default
 - `SQLITE_BUSY_TIMEOUT_MS`: `5000` by default
@@ -15,7 +21,6 @@ Run the commands in this guide from the repository root.
 
 For a live class on Azure App Service with SQLite, the recommended setup is:
 
-- App Service plan: `B1`
 - Instance count: `1`
 - `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`
 - `PUBLIC_GOODS_DB_PATH=/home/public_goods.db`
@@ -33,12 +38,36 @@ What these SQLite settings do:
 
 Keep the app single-instance when using SQLite. These settings improve burst tolerance, but SQLite still allows only one writer at a time.
 
+## Pre-class checklist
+
+Before a live classroom session:
+
+1. Confirm the active Azure subscription, resource group, and production Web
+   App.
+2. Verify the production App Service plan has an instance count of 1.
+3. Keep the test Web App stopped unless it is actively being used for restore
+   or deployment validation.
+4. Download and verify a database snapshot into a secure, non-repository
+   location.
+5. Run a small live smoke test against a fresh session.
+6. Prepare the real session and roster, then confirm the instructor account can
+   open its admin panel.
+
+## Post-class checklist
+
+After the session:
+
+1. Export the classroom CSV and download a verified database snapshot.
+2. Confirm the production app is healthy and stop the test Web App.
+3. Retain or remove sensitive exports according to the applicable
+   data-retention policy.
+
 ## Live smoke test against Azure
 
 For a one-person live smoke test against the deployed site, use:
 
 ```bash
-python3 scripts/live_smoke_test.py --join-url "https://public-goods.azurewebsites.net/join/<join-token>"
+python3 scripts/live_smoke_test.py --join-url "https://<web-app-name>.azurewebsites.net/join/<join-token>"
 ```
 
 What it does:
@@ -58,7 +87,7 @@ To measure only the classroom submit burst against Azure, split the test into tw
 ```bash
 python3 scripts/live_smoke_test.py \
   --mode prepare \
-  --join-url "https://public-goods.azurewebsites.net/join/<join-token>" \
+  --join-url "https://<web-app-name>.azurewebsites.net/join/<join-token>" \
   --students 50 \
   --join-batch-size 10 \
   --state-file /tmp/pg-smoke-50.json

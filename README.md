@@ -64,12 +64,18 @@ This runs pytest and checks the Jinja templates with djlint. The tests cover exp
 
 - [Classroom workflow](docs/classroom-guide.md): detailed instructor and student flow.
 - [Authentication and identity](docs/authentication.md): Microsoft sign-in, roles, migration, and identity maintenance.
-- [Azure deployment](docs/deployment.md): Bicep ownership, OIDC bootstrap, and deployment workflows.
+- [Azure deployment](docs/deployment.md): supported onboarding, Bicep ownership,
+  OIDC bootstrap, deployment workflows, and rollback.
 - [Operations and database](docs/operations.md): SQLite settings, live smoke testing, and backups.
 - [Local development](docs/development.md): environment settings, development server, and checks.
 
 ## Known limitations
 
+- [Azure onboarding](docs/deployment.md#supported-onboarding-scenarios) is
+  currently brownfield-only. A new GitHub repository can adopt an existing
+  configured production Web App, but the bootstrap process cannot yet provision
+  a completely new Azure environment end to end because it imports
+  authentication values from the existing app.
 - SQLite is suited to the documented single-instance deployment, but concurrent writes remain limited to one writer.
 - A join link and roster match do not provide strong individual student authentication.
 - CSV exports and database backups can contain student identifiers and require appropriate handling.
