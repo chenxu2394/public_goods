@@ -1,8 +1,10 @@
 # Azure deployment
 
 The Azure deployment is defined with Bicep and applied by GitHub Actions using
-OpenID Connect (OIDC). No publish profile or long-lived Azure client secret is
-used by the deployment workflows.
+OpenID Connect (OIDC). Shared App Service plan provisioning is isolated from
+routine Web App deployments so operational pricing-tier changes are preserved.
+No publish profile or long-lived Azure client secret is used by the deployment
+workflows.
 
 ## Deployment architecture
 
@@ -10,16 +12,21 @@ used by the deployment workflows.
 | --- | --- |
 | Application and bootstrap resource groups | `infra/bootstrap/main.bicep` |
 | GitHub deployment identity, federated credential, and RBAC | `infra/bootstrap/` |
-| Shared App Service plan | `infra/main.bicep` |
+| Initial shared App Service plan | `infra/platform.bicep` through `.github/workflows/provision-azure-platform.yml` |
+| Current App Service plan SKU | Azure operational state |
 | Production and test Web Apps | `infra/main.bicep` with environment parameter files |
 | App Settings, Easy Auth, and publishing policies | `infra/main.bicep` |
 | Container build and GHCR publication | GitHub Actions |
 | Microsoft Entra application registration | `scripts/configure_azure_easy_auth.sh` |
 | SQLite data | Database download and restore scripts |
 
-The resource-group deployment is incremental. `infra/prod.bicepparam` selects
-the production Web App, while `infra/test.bicepparam` selects the test Web App.
-Each deployment updates its selected app and leaves the other app untouched.
+The application resource-group deployment is incremental.
+`infra/prod.bicepparam` selects the production Web App, while
+`infra/test.bicepparam` selects the test Web App. Each deployment updates its
+selected app and leaves the other app untouched. `infra/main.bicep` references
+the shared App Service plan as an existing resource. It reads the current tier
+to configure tier-dependent Web App settings but does not update the plan or
+its SKU.
 
 Resource names and non-secret deployment choices are centralized in
 `infra/deployment.config.json`. Secure values are passed from encrypted GitHub
@@ -46,6 +53,43 @@ reconciled:
 
 It requires authenticated Azure and GitHub CLIs. The script does not deploy or
 update either Web App; the environment workflows perform those deployments.
+
+## Platform workflow
+
+`.github/workflows/provision-azure-platform.yml` is a manual workflow for
+initial App Service plan provisioning. It applies `infra/platform.bicep` with
+`infra/platform.bicepparam` and offers two operations:
+
+- `whatIf` previews whether the plan would be created and is the default
+- `create` creates an F1 Linux App Service plan only when it does not exist
+
+The plan resource uses a create-only declaration. If the named plan already
+exists, the workflow leaves all of its properties unchanged, including an
+operational change from F1 to a paid tier.
+
+After the workflow has been committed to the deployment branch, preview it
+with:
+
+```bash
+gh workflow run provision-azure-platform.yml --ref main -f operation=whatIf
+```
+
+Provision a missing plan with:
+
+```bash
+gh workflow run provision-azure-platform.yml --ref main -f operation=create
+```
+
+The current brownfield environment already has a running Web App and therefore
+an existing plan. It does not need a `create` run; an optional `whatIf` run can
+verify the workflow, OIDC login, and expected no-change result. Use `create`
+when the application resource group has been prepared but the shared plan is
+missing, before deploying either Web App.
+
+This workflow is not used for operational tier changes. Those changes are made
+directly through Azure management, while later application deployments read
+the live tier and reconcile tier-dependent Web App settings such as
+`alwaysOn`.
 
 ## Production workflow
 
@@ -129,9 +173,10 @@ bearer token instead of a publish profile.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pull requests and manual dispatch. Both Azure
-deployment workflows call it before any image build or infrastructure action.
-The same checks are available locally:
+`.github/workflows/ci.yml` runs on pull requests and manual dispatch. The
+production and test application workflows call it before any image build or
+application-infrastructure action. The platform workflow does not build the
+application. The same checks are available locally:
 
 ```bash
 ./scripts/check.sh
