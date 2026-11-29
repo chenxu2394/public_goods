@@ -72,6 +72,14 @@ It loads `ADMIN_EMAIL` from the ignored local `.env` file unless the value is
 already present in the process environment. No personal email or secret is
 stored in the repository.
 
+### Client-secret rotation
+
+New provider secrets are valid for two years. Schedule rotation before the
+current credential expires. An expired or mismatched secret typically appears
+as a Microsoft sign-in or callback failure while anonymous application routes
+remain healthy. Confirm the credential expiry in the Entra application
+registration before troubleshooting the Web App itself.
+
 To append and activate a new two-year client secret:
 
 ```bash

@@ -3,15 +3,8 @@ targetScope = 'resourceGroup'
 @description('Azure region used by the existing Public Goods resources.')
 param location string = resourceGroup().location
 
-@description('Name of the App Service plan shared by the production and test apps.')
+@description('Name of the existing App Service plan shared by the production and test apps.')
 param appServicePlanName string
-
-@description('App Service plan SKU. The existing plan currently uses F1.')
-@allowed([
-  'F1'
-  'B1'
-])
-param appServicePlanSku string = 'F1'
 
 @description('Globally unique name of the Web App managed by this deployment.')
 param webAppName string
@@ -37,32 +30,16 @@ param adminEmail string
 @description('Whether App Service client-affinity cookies are enabled.')
 param clientAffinityEnabled bool = false
 
-var isFreeTier = appServicePlanSku == 'F1'
-var appServicePlanTier = isFreeTier ? 'Free' : 'Basic'
-var appServicePlanFamily = isFreeTier ? 'F' : 'B'
 var webAppUrl = 'https://${webAppName}.azurewebsites.net'
 
-// The same desired plan definition is used by the test and production parameter
-// files. Each incremental deployment then manages its selected Web App normally.
-resource appServicePlan 'Microsoft.Web/serverfarms@2024-11-01' = {
+resource appServicePlan 'Microsoft.Web/serverfarms@2024-11-01' existing = {
   name: appServicePlanName
-  location: location
-  kind: 'linux'
-  sku: {
-    name: appServicePlanSku
-    tier: appServicePlanTier
-    size: appServicePlanSku
-    family: appServicePlanFamily
-    capacity: 1
-  }
-  properties: {
-    reserved: true
-    perSiteScaling: false
-    maximumElasticWorkerCount: 1
-    zoneRedundant: false
-    elasticScaleEnabled: false
-  }
 }
+
+var tierWithoutAlwaysOn = [
+  'Free'
+  'Shared'
+]
 
 resource webApp 'Microsoft.Web/sites@2024-11-01' = {
   name: webAppName
@@ -75,7 +52,7 @@ resource webApp 'Microsoft.Web/sites@2024-11-01' = {
     publicNetworkAccess: 'Enabled'
     siteConfig: {
       linuxFxVersion: 'DOCKER|${containerImage}'
-      alwaysOn: !isFreeTier
+      alwaysOn: !contains(tierWithoutAlwaysOn, appServicePlan.sku.tier)
       ftpsState: 'Disabled'
       http20Enabled: true
       minTlsVersion: '1.2'
